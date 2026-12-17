@@ -1,101 +1,99 @@
-import { useEffect, useState } from "react";
-import actualSentiment from "../assets/actualSentiment.png";
-import flowDiag from "../assets/FlowDiag.jpg";
+import { useEffect, useRef, useState } from "react";
+import marketScreenshot from "../assets/actualSentiment.png";
+import spilloverDiagram from "../assets/FlowDiag.jpg";
+
+const references = [
+  {
+    src: spilloverDiagram,
+    title: "Market spillover diagram",
+    alt: "Diagram tracing how war in Iran could affect energy, shipping, and insurance, then ripple through other industries and the economy.",
+  },
+  {
+    src: marketScreenshot,
+    title: "Market data and news screenshot",
+    alt: "Market terminal showing an Exxon Mobil price chart alongside energy news headlines.",
+  },
+];
 
 export default function SlideResearchAssets() {
-  const [activeAsset, setActiveAsset] = useState(null);
+  const [activeReference, setActiveReference] = useState(null);
+  const dialogRef = useRef(null);
+  const openButtonRef = useRef(null);
 
   useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setActiveAsset(null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    const dialog = dialogRef.current;
+    if (activeReference && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [activeReference]);
 
-  const assets = {
-    flow: {
-      src: flowDiag,
-      alt: "Flow diagram showing the project workflow and data pipeline",
-      title: "Workflow view",
-      description: "High-level process diagram for data ingestion, modeling, and output generation.",
-    },
-    sentiment: {
-      src: actualSentiment,
-      alt: "Sentiment visualization used in the project analysis",
-      title: "Signal view",
-      description: "Visual reference for the sentiment pattern that feeds the prediction logic.",
-    },
-  };
+  function openReference(event, reference) {
+    openButtonRef.current = event.currentTarget;
+    setActiveReference(reference);
+  }
+
+  function closeReference() {
+    setActiveReference(null);
+    openButtonRef.current?.focus();
+  }
 
   return (
-    <div className="slide slide-research-assets">
-      <div className="research-assets-header">
-        <div className="module-title">Opening Context</div>
-        <h1 className="hero-title">Two visuals that frame the whole deck.</h1>
-        <p className="hero-subtitle">
-          The flow diagram shows the modeling logic and data path. The sentiment image anchors the signal we are trying
-          to extract from transcripts and related text inputs.
-        </p>
-      </div>
+    <article className="slide">
+      <h1 className="slide-title">How we tested the signal</h1>
 
-      <div className="research-assets-grid">
-        <button
-          type="button"
-          className="research-asset-card research-asset-button research-asset-large"
-          onClick={() => setActiveAsset(assets.flow)}
-        >
-          <img src={assets.flow.src} alt={assets.flow.alt} />
-          <figcaption>
-            <strong>{assets.flow.title}</strong>
-            <span>{assets.flow.description}</span>
-            <em>Click to expand</em>
-          </figcaption>
-        </button>
+      <ol className="workflow-steps">
+        <li>
+          <strong>Collect the data</strong>
+          <p>Gather price and volume near earnings, call transcripts, and cached headlines for each stock.</p>
+        </li>
+        <li>
+          <strong>Score the language</strong>
+          <p>Use FinBERT to score the tone of calls and headlines.</p>
+        </li>
+        <li>
+          <strong>Compare two models</strong>
+          <p>Train both random forests on earlier events, then test them on later events.</p>
+        </li>
+      </ol>
 
-        <button
-          type="button"
-          className="research-asset-card research-asset-button research-asset-small"
-          onClick={() => setActiveAsset(assets.sentiment)}
-        >
-          <img src={assets.sentiment.src} alt={assets.sentiment.alt} />
-          <figcaption>
-            <strong>{assets.sentiment.title}</strong>
-            <span>{assets.sentiment.description}</span>
-            <em>Click to expand</em>
-          </figcaption>
-        </button>
-      </div>
-
-      {activeAsset && (
-        <div className="research-lightbox" role="dialog" aria-modal="true" aria-label={activeAsset.title}>
-          <button
-            type="button"
-            className="research-lightbox-backdrop"
-            aria-label="Close expanded image"
-            onClick={() => setActiveAsset(null)}
-          />
-          <div className="research-lightbox-card">
+      <section>
+        <h2 className="section-title">Project references</h2>
+        <div className="research-assets-grid">
+          {references.map((reference) => (
             <button
+              className="research-asset"
               type="button"
-              className="research-lightbox-close"
-              aria-label="Close expanded image"
-              onClick={() => setActiveAsset(null)}
+              key={reference.title}
+              aria-haspopup="dialog"
+              aria-label={`Expand ${reference.title.toLowerCase()}`}
+              onClick={(event) => openReference(event, reference)}
             >
-              Close
+              <img src={reference.src} alt="" />
+              <span>{reference.title}</span>
             </button>
-            <div className="research-lightbox-media">
-              <img src={activeAsset.src} alt={activeAsset.alt} />
-            </div>
-            <div className="research-lightbox-copy">
-              <strong>{activeAsset.title}</strong>
-              <span>{activeAsset.description}</span>
-            </div>
-          </div>
+          ))}
         </div>
+      </section>
+
+      {activeReference && (
+        <dialog
+          className="research-dialog"
+          ref={dialogRef}
+          aria-labelledby="research-reference-title"
+          onClose={closeReference}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}
+        >
+          <div className="research-dialog-header">
+            <h2 className="section-title" id="research-reference-title">{activeReference.title}</h2>
+            <form method="dialog">
+              <button className="research-dialog-close" type="submit">Close</button>
+            </form>
+          </div>
+          <img className="research-dialog-image" src={activeReference.src} alt={activeReference.alt} />
+        </dialog>
       )}
-    </div>
+    </article>
   );
 }

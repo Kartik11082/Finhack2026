@@ -1,114 +1,62 @@
-import { useMemo } from "react";
 import { useData } from "../DataContext";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  ReferenceLine
-} from "recharts";
 
 export default function SlideSentiment() {
-  const { comparison, enhancedRows, foldResults, fiEnhanced } = useData();
-  const acc = (comparison.enhanced.accuracy * 100).toFixed(1);
+  const { enhancedRows } = useData();
+  const totalsByTicker = new Map();
 
-  const topFeatures = fiEnhanced ? fiEnhanced.slice(0, 5) : [];
+  for (const { ticker, transcript_sentiment: score } of enhancedRows) {
+    if (!ticker || !Number.isFinite(score) || Math.abs(score) > 1) continue;
 
-  const tickerStats = useMemo(() => {
-    if (enhancedRows.length === 0) return [];
-    
-    const grouped = {};
-    enhancedRows.forEach(r => {
-      if (!grouped[r.ticker]) grouped[r.ticker] = [];
-      grouped[r.ticker].push(r);
-    });
+    const totals = totalsByTicker.get(ticker) ?? { sum: 0, count: 0 };
+    totals.sum += score;
+    totals.count += 1;
+    totalsByTicker.set(ticker, totals);
+  }
 
-    const stats = Object.keys(grouped).map(ticker => {
-      const rows = grouped[ticker];
-      return {
-        ticker,
-        sentiment_score: rows[0].transcript_sentiment || rows[0].sentiment_score || 0,
-      };
-    });
-
-    return stats.sort((a, b) => b.sentiment_score - a.sentiment_score);
-  }, [enhancedRows]);
+  const tickerScores = Array.from(totalsByTicker, ([ticker, { sum, count }]) => ({
+    ticker,
+    meanScore: sum / count,
+  })).sort((a, b) => b.meanScore - a.meanScore);
 
   return (
-    <div className="slide">
-      <div className="slide-layout-split">
-        <div className="main-pane">
-          <h2 className="slide-title">The NLP Enhanced Model</h2>
-          <p className="slide-subtitle">Applying FinBERT sentiment scoring to Executive Transcripts & Headlines.</p>
+    <article className="slide">
+      <header>
+        <h1 className="slide-title">What the text added</h1>
+        <p className="slide-summary">The sentiment model added FinBERT scores from earnings calls and cached headlines to the market inputs.</p>
+      </header>
 
-          <div className="big-metric-container">
-            <div className="big-metric text-green">{acc}%</div>
-            <div className="metric-label">Accuracy</div>
-          </div>
-
-          <div className="chart-wrapper">
-            <ResponsiveContainer>
-              <BarChart data={tickerStats} margin={{ top: 10, right: 0, left: 0, bottom: 20 }}>
-                <XAxis dataKey="ticker" tick={{ fontSize: 14, fontWeight: 500 }} dy={10} axisLine={false} tickLine={false} />
-                <YAxis hide />
-                <Tooltip cursor={{ fill: "#f4f4f4" }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
-                <ReferenceLine y={0} stroke="#eaeaea" />
-                <Bar dataKey="sentiment_score" radius={[4, 4, 4, 4]} isAnimationActive={true}>
-                  {tickerStats.map((entry, index) => (
-                    <Cell 
-                      key={`cell-${index}`} 
-                      fill={entry.sentiment_score > 0 ? "#2d7d46" : "#c0392b"} 
+      <section className="evidence-panel signal-chart" aria-labelledby="transcript-sentiment-title">
+        <h2 className="section-title" id="transcript-sentiment-title">Average transcript sentiment by stock</h2>
+        {tickerScores.length > 0 ? (
+          <>
+            <div className="sentiment-axis" aria-hidden="true">
+              <span>−1</span>
+              <span>0</span>
+              <span>+1</span>
+            </div>
+            <ul className="sentiment-rows" role="list">
+              {tickerScores.map(({ ticker, meanScore }) => (
+                <li className="sentiment-row" key={ticker}>
+                  <strong>{ticker}</strong>
+                  <div className="sentiment-track" aria-hidden="true">
+                    <div
+                      className={`sentiment-bar${meanScore < 0 ? " negative" : ""}`}
+                      style={{
+                        "--start": `${50 + 50 * Math.min(0, meanScore)}%`,
+                        "--extent": `${50 * Math.abs(meanScore)}%`,
+                      }}
                     />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="side-pane">
-          <div className="secondary-module">
-            <div className="module-title">Top Impact Features</div>
-            <table className="micro-table">
-              <tbody>
-                {topFeatures.map((fi, idx) => (
-                  <tr key={idx}>
-                    <td style={{ fontWeight: fi.feature.includes("sentiment") ? 600 : 400 }}>
-                      {fi.feature}
-                    </td>
-                    <td>{fi.importance.toFixed(3)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="secondary-module" style={{ flex: 1 }}>
-            <div className="module-title">Time-Series Validation Check</div>
-            <table className="micro-table">
-              <thead>
-                <tr>
-                  <th>Fold</th>
-                  <th>Accuracy</th>
-                </tr>
-              </thead>
-              <tbody>
-                {foldResults.map((fold, idx) => (
-                  <tr key={idx}>
-                    <td>Fold {fold.fold}</td>
-                    <td className="text-green">
-                      {fold.enhanced_accuracy ? (fold.enhanced_accuracy * 100).toFixed(1) + "%" : "N/A"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
+                  </div>
+                  <span>{meanScore > 0 ? "+" : ""}{meanScore.toFixed(3)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="note">Scores run from −1 (negative tone) to +1 (positive tone). Recorded zeros can also mean a missing transcript.</p>
+          </>
+        ) : (
+          <p className="note">No transcript scores are available for this run.</p>
+        )}
+      </section>
+    </article>
   );
 }

@@ -1,81 +1,52 @@
 import { useData } from "../DataContext";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer
-} from "recharts";
+
+const featureLabels = {
+  market_return_7d: "7-day SPY return",
+  momentum_7d: "7-day stock momentum",
+  volume_spike: "3-day trading volume spike",
+  volatility_7d: "7-day stock volatility",
+};
+
+const formatImportance = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
 
 export default function SlideBaseline() {
-  const { comparison, fiBaseline, foldResults } = useData();
-  const acc = (comparison.baseline.accuracy * 100).toFixed(1);
+  const { fiBaseline } = useData();
+  const features = fiBaseline
+    .filter(({ importance }) => Number.isFinite(importance) && importance >= 0)
+    .toSorted((a, b) => b.importance - a.importance);
+  const axisMax = Math.max(0.1, Math.ceil((features[0]?.importance ?? 0) * 10) / 10);
 
   return (
-    <div className="slide">
-      <div className="slide-layout-split">
-        <div className="main-pane">
-          <h2 className="slide-title">The Baseline Model</h2>
-          <p className="slide-subtitle">Momentum, Volatility, and Volume features (Price-only).</p>
+    <article className="slide">
+      <h1 className="slide-title">What the price-only model used</h1>
 
-          <div className="big-metric-container">
-            <div className="big-metric">{acc}%</div>
-            <div className="metric-label">Accuracy</div>
-          </div>
-
-          <div className="chart-wrapper">
-            <ResponsiveContainer>
-              <BarChart
-                layout="vertical"
-                data={[...fiBaseline].reverse()}
-                margin={{ top: 0, right: 30, left: 100, bottom: 0 }}
-              >
-                <XAxis type="number" hide />
-                <YAxis dataKey="feature" type="category" axisLine={false} tickLine={false} tick={{ fill: "#666", fontSize: 13 }} />
-                <Tooltip cursor={{ fill: "transparent" }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}/>
-                <Bar dataKey="importance" fill="#dddddd" radius={[0, 4, 4, 0]} isAnimationActive={true} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="side-pane">
-          <div className="secondary-module">
-            <div className="module-title">Model Metrics</div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "1rem" }}>
-              <div>
-                <div style={{ fontSize: "1.5rem", fontWeight: "600" }}>{comparison.baseline.auc.toFixed(3)}</div>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>ROC-AUC</div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: "1.5rem", fontWeight: "600" }}>{comparison.baseline.f1.toFixed(3)}</div>
-                <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>F1 Score</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="secondary-module" style={{ flex: 1 }}>
-            <div className="module-title">Time-Series Validation Check</div>
-            <table className="micro-table">
-              <thead>
-                <tr>
-                  <th>Fold</th>
-                  <th>Accuracy</th>
-                </tr>
-              </thead>
-              <tbody>
-                {foldResults.map((fold, idx) => (
-                  <tr key={idx}>
-                    <td>Fold {fold.fold}</td>
-                    <td>{fold.baseline_accuracy ? (fold.baseline_accuracy * 100).toFixed(1) + "%" : "N/A"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
+      <section className="evidence-panel signal-chart" aria-labelledby="feature-heading">
+        <h2 className="section-title" id="feature-heading">Feature importance</h2>
+        {features.length > 0 ? (
+          <>
+            <ol className="feature-rows">
+              {features.map(({ feature, importance }) => (
+                <li className="feature-row" key={feature}>
+                  <div>
+                    <strong>{featureLabels[feature] ?? feature.replaceAll("_", " ")}</strong>
+                    <span>{formatImportance.format(importance)}</span>
+                  </div>
+                  <div className="feature-track" aria-hidden="true">
+                    <span style={{ width: (importance / axisMax) * 100 + "%" }} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="feature-axis" aria-hidden="true"><span>0%</span><span>{formatImportance.format(axisMax)}</span></div>
+            <p className="note">Longer bars show which inputs the model relied on more. SPY tracks the S&P 500.</p>
+          </>
+        ) : (
+          <p className="note">Feature importance is unavailable for this model run.</p>
+        )}
+      </section>
+    </article>
   );
 }
